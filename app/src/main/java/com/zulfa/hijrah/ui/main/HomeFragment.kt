@@ -1,6 +1,7 @@
 package com.zulfa.hijrah.ui.main
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -11,16 +12,24 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import com.google.android.material.datepicker.MaterialDatePicker
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 import com.zulfa.hijrah.R
 import com.zulfa.hijrah.data.ApiClient
+import com.zulfa.hijrah.data.IbadahOptions
 import com.zulfa.hijrah.data.PrayerResponse
 import com.zulfa.hijrah.data.ReminderPrefs
 import com.zulfa.hijrah.databinding.FragmentHomeBinding
 import com.zulfa.hijrah.notif.ReminderScheduler
+import com.zulfa.hijrah.ui.ibadah.FormActivity
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
+import java.util.Calendar
+import java.util.Date
 
 class HomeFragment : Fragment() {
 
@@ -29,11 +38,22 @@ class HomeFragment : Fragment() {
         private const val PRAYER_CITY = "Lhokseumawe"
         private const val PRAYER_COUNTRY = "Indonesia"
         private const val PRAYER_METHOD = 20 // 20 = Kemenag RI
+        private const val TICK_MS = 30_000L
+        private const val DAY_MS = 24L * 60 * 60 * 1000
     }
 
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
     private var prayerCall: Call<PrayerResponse>? = null
+    private var summaryListener: ListenerRegistration? = null
+
+    // Memperbarui hitungan mundur "salat berikutnya" tiap 30 detik
+    private val ticker = object : Runnable {
+        override fun run() {
+            updateNextPrayer()
+            _binding?.root?.postDelayed(this, TICK_MS)
+        }
+    }
 
     // Hasil dialog izin notifikasi
     private val notifPermission = registerForActivityResult(
@@ -65,7 +85,108 @@ class HomeFragment : Fragment() {
 
         setupReminder()
         binding.prayerCard.btnRetry.setOnClickListener { loadPrayerTimes() }
+        binding.btnQuickAdd.setOnClickListener {
+            startActivity(Intent(requireContext(), FormActivity::class.java))
+        }
         loadPrayerTimes()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        binding.root.removeCallbacks(ticker)
+        ticker.run()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        _binding?.root?.removeCallbacks(ticker)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        startSummary()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        summaryListener?.remove()
+    }
+
+    // ---------- Salat berikutnya ----------
+
+    private fun updateNextPrayer() {
+        val b = _binding ?: return
+        val times = ReminderPrefs.getTimes(requireContext())
+        val now = Calendar.getInstance()
+
+        var bestName: String? = null
+        var bestTime = ""
+        var bestMillis = Long.MAX_VALUE
+        for ((id, name) in ReminderScheduler.PRAYERS) {
+            val time = times[id] ?: continue
+            val millis = nextOccurrence(time, now) ?: continue
+            if (millis < bestMillis) {
+                bestMillis = millis
+                bestName = name
+                bestTime = time
+            }
+        }
+
+        if (bestName == null) {
+            b.tvNextName.text = getString(R.string.next_prayer_none)
+            b.tvNextIn.text = ""
+            return
+        }
+
+        b.tvNextName.text = getString(R.string.next_prayer_name_time, bestName, bestTime)
+        val minutes = ((bestMillis - now.timeInMillis) / 60_000).toInt()
+        b.tvNextIn.text = when {
+            minutes < 1 -> getString(R.string.next_prayer_soon)
+            minutes < 60 -> getString(R.string.next_prayer_in_m, minutes)
+            else -> getString(R.string.next_prayer_in_hm, minutes / 60, minutes % 60)
+        }
+    }
+
+    // Waktu kemunculan berikutnya dari jam "HH:mm" (besok kalau hari ini sudah lewat)
+    private fun nextOccurrence(time: String, now: Calendar): Long? {
+        val parts = time.split(":")
+        val hour = parts.getOrNull(0)?.toIntOrNull() ?: return null
+        val minute = parts.getOrNull(1)?.toIntOrNull() ?: return null
+        val cal = (now.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= now.timeInMillis) add(Calendar.DAY_OF_YEAR, 1)
+        }
+        return cal.timeInMillis
+    }
+
+    // ---------- Ringkasan hari ini ----------
+
+    private fun startSummary() {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        // Form menyimpan tanggal sebagai tengah malam UTC, jadi rentang hari ini dihitung sama
+        val start = MaterialDatePicker.todayInUtcMilliseconds()
+        val end = start + DAY_MS
+
+        summaryListener = FirebaseFirestore.getInstance()
+            .collection("users").document(uid).collection("ibadah")
+            .whereGreaterThanOrEqualTo("tanggal", Timestamp(Date(start)))
+            .whereLessThan("tanggal", Timestamp(Date(end)))
+            .addSnapshotListener { snapshot, error ->
+                val b = _binding ?: return@addSnapshotListener
+                if (error != null) return@addSnapshotListener // tab Riwayat sudah menampilkan error
+
+                val docs = snapshot?.documents.orEmpty()
+                b.tvCountSelesai.text =
+                    docs.count { it.getString("status") == IbadahOptions.STATUS[0] }.toString()
+                b.tvCountTerlewat.text =
+                    docs.count { it.getString("status") == IbadahOptions.STATUS[1] }.toString()
+                b.tvCountQadha.text =
+                    docs.count { it.getString("status") == IbadahOptions.STATUS[2] }.toString()
+                b.tvSummaryEmpty.visibility = if (docs.isEmpty()) View.VISIBLE else View.GONE
+            }
     }
 
     // ---------- Pengingat (notifikasi) ----------
@@ -171,6 +292,7 @@ class HomeFragment : Fragment() {
                 if (ReminderPrefs.isEnabled(appContext)) {
                     ReminderScheduler.scheduleAll(appContext, times)
                 }
+                updateNextPrayer()
             }
 
             override fun onFailure(call: Call<PrayerResponse>, t: Throwable) {
@@ -194,6 +316,7 @@ class HomeFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        _binding?.root?.removeCallbacks(ticker)
         prayerCall?.cancel()
         _binding = null
     }

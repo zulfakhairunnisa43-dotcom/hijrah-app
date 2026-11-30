@@ -112,5 +112,15 @@
 
     <string name="save_offline">Koneksi lambat atau offline. Catatan disimpan di perangkat dan akan dikirim otomatis saat internet kembali</string>
 
+    <string name="next_prayer_label">Salat berikutnya</string>
+    <string name="next_prayer_name_time">%1$s • %2$s</string>
+    <string name="next_prayer_in_hm">%1$d jam %2$d menit lagi</string>
+    <string name="next_prayer_in_m">%1$d menit lagi</string>
+    <string name="next_prayer_soon">Kurang dari 1 menit lagi</string>
+    <string name="next_prayer_none">Jadwal belum dimuat</string>
+    <string name="summary_title">Ringkasan Hari Ini</string>
+    <string name="summary_empty">Belum ada catatan ibadah hari ini</string>
+    <string name="btn_record">Catat ibadah</string>
+
 
 </resources>
