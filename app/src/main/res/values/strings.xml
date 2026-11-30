@@ -98,5 +98,17 @@
     <string name="notif_test_title">Uji pengingat</string>
     <string name="notif_test_text">Notifikasi berjalan dengan baik.</string>
 
+    <string name="nav_home">Beranda</string>
+    <string name="nav_history">Riwayat</string>
+    <string name="nav_profile">Profil</string>
+    <string name="history_title">Riwayat Ibadah</string>
+    <string name="profile_title">Profil</string>
+    <string name="label_name">Nama</string>
+    <string name="label_email">Email</string>
+
+    <string name="welcome_user">Assalamu\'alaikum, %1$s</string>
+    <string name="prayer_location_date">%1$s • %2$s</string>
+    <string name="hijri_format">%1$s %2$s %3$s H</string>
+
 
 </resources>
