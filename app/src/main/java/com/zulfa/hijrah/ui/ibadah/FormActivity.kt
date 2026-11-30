@@ -1,6 +1,8 @@
 package com.zulfa.hijrah.ui.ibadah
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Toast
@@ -22,23 +24,31 @@ class FormActivity : AppCompatActivity() {
         const val EXTRA_TANGGAL = "extra_tanggal"
         const val EXTRA_STATUS = "extra_status"
         const val EXTRA_CATATAN = "extra_catatan"
+
+        private const val KEY_MILLIS = "key_millis"
+        private const val TAG_DATE = "date"
+        private const val SAVE_TIMEOUT_MS = 5000L
     }
 
     private lateinit var binding: ActivityFormBinding
     private var selectedMillis = MaterialDatePicker.todayInUtcMilliseconds()
     private var editId: String? = null
 
+    // Penanda bahwa proses simpan sudah selesai (berhasil, gagal, atau waktu habis)
+    private var saveDone = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val offlineRunnable = Runnable {
+        if (!saveDone) {
+            saveDone = true
+            Toast.makeText(this, R.string.save_offline, Toast.LENGTH_LONG).show()
+            finish()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityFormBinding.inflate(layoutInflater)
         setContentView(binding.root)
-
-        binding.actJenis.setAdapter(
-            ArrayAdapter(this, android.R.layout.simple_list_item_1, IbadahOptions.JENIS)
-        )
-        binding.actStatus.setAdapter(
-            ArrayAdapter(this, android.R.layout.simple_list_item_1, IbadahOptions.STATUS)
-        )
 
         editId = intent.getStringExtra(EXTRA_ID)
         if (editId != null) {
@@ -51,11 +61,38 @@ class FormActivity : AppCompatActivity() {
         } else {
             binding.actStatus.setText(IbadahOptions.STATUS[0], false)
         }
+
+        // Setelah layar diputar, pulihkan tanggal yang tadi dipilih
+        if (savedInstanceState != null) {
+            selectedMillis = savedInstanceState.getLong(KEY_MILLIS, selectedMillis)
+        }
         binding.etTanggal.setText(IbadahOptions.formatTanggal(selectedMillis))
+
+        // Kalau dialog tanggal masih terbuka saat layar diputar, sambungkan lagi listener-nya
+        @Suppress("UNCHECKED_CAST")
+        (supportFragmentManager.findFragmentByTag(TAG_DATE) as? MaterialDatePicker<Long>)
+            ?.let { attachPickerListener(it) }
 
         binding.etTanggal.setOnClickListener { showDatePicker() }
         binding.btnSave.setOnClickListener { save() }
         binding.btnCancel.setOnClickListener { finish() }
+    }
+
+    // Adapter dropdown dipasang di sini: setelah layar diputar, teks yang dipulihkan
+    // bisa membuat daftar pilihan tersaring menjadi satu item saja.
+    override fun onResume() {
+        super.onResume()
+        binding.actJenis.setAdapter(
+            ArrayAdapter(this, android.R.layout.simple_list_item_1, IbadahOptions.JENIS)
+        )
+        binding.actStatus.setAdapter(
+            ArrayAdapter(this, android.R.layout.simple_list_item_1, IbadahOptions.STATUS)
+        )
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putLong(KEY_MILLIS, selectedMillis)
     }
 
     private fun showDatePicker() {
@@ -63,11 +100,15 @@ class FormActivity : AppCompatActivity() {
             .setTitleText(R.string.pick_date)
             .setSelection(selectedMillis)
             .build()
+        attachPickerListener(picker)
+        picker.show(supportFragmentManager, TAG_DATE)
+    }
+
+    private fun attachPickerListener(picker: MaterialDatePicker<Long>) {
         picker.addOnPositiveButtonClickListener { millis ->
             selectedMillis = millis
             binding.etTanggal.setText(IbadahOptions.formatTanggal(millis))
         }
-        picker.show(supportFragmentManager, "date")
     }
 
     private fun validate(jenis: String, status: String): Boolean {
@@ -103,6 +144,10 @@ class FormActivity : AppCompatActivity() {
             .collection("users").document(uid).collection("ibadah")
 
         setLoading(true)
+        saveDone = false
+        // Kalau server belum menjawab dalam 5 detik, tampilkan pesan offline
+        handler.postDelayed(offlineRunnable, SAVE_TIMEOUT_MS)
+
         val id = editId
         if (id == null) {
             collection.add(data)
@@ -116,11 +161,17 @@ class FormActivity : AppCompatActivity() {
     }
 
     private fun onSaved(messageRes: Int) {
+        if (saveDone) return // sudah ditangani oleh pesan offline
+        saveDone = true
+        handler.removeCallbacks(offlineRunnable)
         Toast.makeText(this, messageRes, Toast.LENGTH_SHORT).show()
         finish()
     }
 
     private fun onSaveFailed() {
+        if (saveDone) return
+        saveDone = true
+        handler.removeCallbacks(offlineRunnable)
         setLoading(false)
         Toast.makeText(this, R.string.err_save, Toast.LENGTH_LONG).show()
     }
@@ -128,5 +179,10 @@ class FormActivity : AppCompatActivity() {
     private fun setLoading(loading: Boolean) {
         binding.progress.visibility = if (loading) View.VISIBLE else View.GONE
         binding.btnSave.isEnabled = !loading
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        handler.removeCallbacks(offlineRunnable)
     }
 }

@@ -86,13 +86,10 @@ class RegisterActivity : AppCompatActivity() {
         return valid
     }
 
-    private fun errorMessage(e: Exception?): String {
-        android.util.Log.e("HijrahAuth", "Auth gagal", e)
-        return when (e) {
-            is FirebaseNetworkException -> getString(R.string.err_network)
-            is FirebaseAuthUserCollisionException -> getString(R.string.err_email_taken)
-            else -> getString(R.string.err_unknown)
-        }
+    private fun errorMessage(e: Exception?): String = when (e) {
+        is FirebaseNetworkException -> getString(R.string.err_network)
+        is FirebaseAuthUserCollisionException -> getString(R.string.err_email_taken)
+        else -> getString(R.string.err_unknown)
     }
 
     private fun setLoading(loading: Boolean) {

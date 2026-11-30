@@ -110,5 +110,7 @@
     <string name="prayer_location_date">%1$s • %2$s</string>
     <string name="hijri_format">%1$s %2$s %3$s H</string>
 
+    <string name="save_offline">Koneksi lambat atau offline. Catatan disimpan di perangkat dan akan dikirim otomatis saat internet kembali</string>
+
 
 </resources>
