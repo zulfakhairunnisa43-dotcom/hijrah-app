@@ -8,7 +8,7 @@ import java.util.TimeZone
 object IbadahOptions {
     val JENIS = listOf(
         "Salat Subuh", "Salat Zuhur", "Salat Asar", "Salat Magrib", "Salat Isya",
-        "Salat Dhuha", "Salat Tahajud", "Puasa Senin-Kamis", "Puasa Ayyamul Bidh",
+        "Salat Dhuha", "Salat Tahajud","Puasa Wajib", "Puasa Senin-Kamis", "Puasa Ayyamul Bidh",
         "Tilawah Alquran", "Dzikir", "Sedekah"
     )
     val STATUS = listOf("Selesai", "Terlewat", "Qadha")

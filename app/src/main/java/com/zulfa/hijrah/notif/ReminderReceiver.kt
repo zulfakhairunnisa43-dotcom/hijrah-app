@@ -47,6 +47,7 @@ class ReminderReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        // Notifikasi uji tidak punya jam, jadi dikenali dari time yang kosong
         val isTest = time.isEmpty()
         val title = if (isTest) context.getString(R.string.notif_test_title)
         else context.getString(R.string.notif_title, name)
@@ -58,6 +59,7 @@ class ReminderReceiver : BroadcastReceiver() {
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(openApp)
+            .setSound(ReminderScheduler.soundUri(context)) // untuk Android 7 ke bawah
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()

@@ -95,8 +95,8 @@
     <string name="channel_name">Pengingat Salat</string>
     <string name="notif_title">Waktu salat %1$s</string>
     <string name="notif_text">Sudah masuk waktu %1$s (%2$s). Jangan lupa catat ibadahmu.</string>
-    <string name="notif_test_title">Uji pengingat</string>
-    <string name="notif_test_text">Notifikasi berjalan dengan baik.</string>
+    <string name="notif_test_title">Waktunya Ibadah</string>
+    <string name="notif_test_text">Selamat menunaikan ibadah.</string>
 
     <string name="nav_home">Beranda</string>
     <string name="nav_history">Riwayat</string>

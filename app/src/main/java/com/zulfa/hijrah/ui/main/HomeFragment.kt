@@ -35,7 +35,7 @@ class HomeFragment : Fragment() {
 
     companion object {
         // Ganti sesuai kotamu kalau perlu (contoh: "Banda Aceh", "Medan")
-        private const val PRAYER_CITY = "Lhokseumawe"
+        private const val PRAYER_CITY = "Krueng Geukueh"
         private const val PRAYER_COUNTRY = "Indonesia"
         private const val PRAYER_METHOD = 20 // 20 = Kemenag RI
         private const val TICK_MS = 30_000L

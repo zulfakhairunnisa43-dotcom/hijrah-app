@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
 import com.zulfa.hijrah.MainActivity
 import com.zulfa.hijrah.R
@@ -13,7 +15,10 @@ import java.util.Calendar
 
 object ReminderScheduler {
 
-    const val CHANNEL_ID = "ibadah_reminder"
+    // ID channel baru, karena suara sebuah channel tidak bisa diubah setelah dibuat
+    const val CHANNEL_ID = "ibadah_reminder_azan"
+    private const val OLD_CHANNEL_ID = "ibadah_reminder"
+
     const val EXTRA_ID = "extra_id"
     const val EXTRA_NAME = "extra_name"
     const val EXTRA_TIME = "extra_time"
@@ -23,16 +28,26 @@ object ReminderScheduler {
 
     val PRAYERS = listOf(1 to "Subuh", 2 to "Zuhur", 3 to "Asar", 4 to "Magrib", 5 to "Isya")
 
+    // Alamat file suara di res/raw/takbir_azan.mp3
+    fun soundUri(context: Context): Uri =
+        Uri.parse("android.resource://${context.packageName}/${R.raw.takbir_azan}")
+
     // Channel wajib sejak Android 8, dibuat sekali (aman dipanggil berulang)
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= 26) {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager.deleteNotificationChannel(OLD_CHANNEL_ID)
+
+            val attributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 context.getString(R.string.channel_name),
                 NotificationManager.IMPORTANCE_HIGH
-            )
-            context.getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(channel)
+            ).apply { setSound(soundUri(context), attributes) }
+            manager.createNotificationChannel(channel)
         }
     }
 
@@ -85,7 +100,7 @@ object ReminderScheduler {
             // Alarm tepat waktu
             alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showIntent), pending)
         } catch (e: SecurityException) {
-            // Izin alarm tepat waktu belum diberikan: pakai alarm biasa (kurang presisi) supaya tidak crash
+            // Izin alarm tepat waktu belum ada: pakai alarm biasa supaya tidak crash
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
         }
     }
