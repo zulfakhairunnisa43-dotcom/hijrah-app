@@ -122,5 +122,7 @@
     <string name="summary_empty">Belum ada catatan ibadah hari ini</string>
     <string name="btn_record">Catat ibadah</string>
 
+    <string name="zero">0</string>
+
 
 </resources>
